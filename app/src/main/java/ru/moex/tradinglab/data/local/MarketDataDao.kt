@@ -86,6 +86,16 @@ interface MarketDataDao {
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCandleBorders(items: List<CandleBorderEntity>)
+
+    @Query("""
+        SELECT * FROM candle_borders
+        WHERE instrumentId = :instrumentId
+        ORDER BY interval
+    """)
+    fun observeCandleBorders(instrumentId: String): Flow<List<CandleBorderEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCandles(items: List<CandleEntity>)
 
     @Query("""
