@@ -246,7 +246,7 @@ fun BacktestScreen(
                                             }
                                             is HistoryVerificationResult.GapsDetected -> {
                                                 result = BacktestRunResult.Rejected(
-                                                    "В истории найдены пропуски: ${verification.missingStarts.size}. Тест заблокирован."
+                                                    "Найдены несоответствия истории: пропущено свечей: ${verification.missingStarts.size}, неожиданных меток: ${verification.unexpectedStarts.size}. Тест заблокирован."
                                                 )
                                             }
                                             is HistoryVerificationResult.Unknown -> {
