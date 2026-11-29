@@ -318,7 +318,7 @@ fun CandleChart(
                 labelIndices.forEach { index ->
                     val x = left + slotWidth * (index + 0.5f)
                     val raw = visible[index].begin
-                    val label = if (intervalMinutes == 24) {
+                    val label = if (intervalMinutes in setOf(7, 24, 31)) {
                         raw.take(10)
                     } else {
                         raw.substringAfter(' ', raw).take(5)
