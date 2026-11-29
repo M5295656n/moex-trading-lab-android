@@ -49,7 +49,7 @@ class MoexMarketDataSync(
             till?.let { put("till", it) }
         }
         val result = remote.loadCandles(
-            endpoint = instrument.market.candlesEndpoint(instrument.secId),
+            endpoint = instrument.market.candlesEndpoint(instrument.secId, instrument.boardId),
             pageSize = pageSize,
             maxPages = maxPages,
             query = query

@@ -3,15 +3,25 @@ package ru.moex.tradinglab.data.remote
 import com.google.gson.JsonElement
 import java.util.LinkedHashMap
 
-enum class MoexMarket(val catalogEndpoint: String) {
-    SHARES("engines/stock/markets/shares/securities"),
-    FUTURES("engines/futures/markets/forts/securities"),
-    INDICES("engines/stock/markets/index/securities");
+enum class MoexMarket(
+    val catalogEndpoint: String,
+    private val marketPath: String
+) {
+    SHARES("engines/stock/markets/shares/securities", "engines/stock/markets/shares"),
+    FUTURES("engines/futures/markets/forts/securities", "engines/futures/markets/forts"),
+    INDICES("engines/stock/markets/index/securities", "engines/stock/markets/index");
 
-    fun candlesEndpoint(secId: String): String {
+    fun candlesEndpoint(secId: String, boardId: String? = null): String {
         require(secId.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid MOEX SECID" }
-        return catalogEndpoint + "/" + secId + "/candles"
+        val board = boardId?.takeIf(String::isNotBlank)?.let {
+            require(it.matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid MOEX BOARDID" }
+            "/boards/$it"
+        }.orEmpty()
+        return "$marketPath$board/securities/$secId/candles"
     }
+
+    fun candleBordersEndpoint(secId: String, boardId: String? = null): String =
+        candlesEndpoint(secId, boardId).removeSuffix("/candles") + "/candleborders"
 }
 
 data class IssInstrument(
