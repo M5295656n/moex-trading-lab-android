@@ -96,6 +96,13 @@ interface MarketDataDao {
     fun observeCandles(instrumentId: String, intervalMinutes: Int): Flow<List<CandleEntity>>
 
     @Query("""
+        SELECT * FROM candles
+        WHERE instrumentId = :instrumentId AND intervalMinutes = :intervalMinutes
+        ORDER BY begin
+    """)
+    suspend fun getAllCandles(instrumentId: String, intervalMinutes: Int): List<CandleEntity>
+
+    @Query("""
         SELECT MAX(begin) FROM candles
         WHERE instrumentId = :instrumentId AND intervalMinutes = :intervalMinutes
     """)
@@ -175,6 +182,22 @@ interface MarketDataDao {
         require(candles.all { it.intervalMinutes == coverage.intervalMinutes }) {
             "All candles must use the coverage interval"
         }
+        if (candles.isNotEmpty()) upsertCandles(candles)
+        upsertCoverage(coverage)
+    }
+
+    @Transaction
+    suspend fun replaceHistory(
+        candles: List<CandleEntity>,
+        coverage: HistoryCoverageEntity
+    ) {
+        require(candles.all { it.instrumentId == coverage.instrumentId }) {
+            "All candles must belong to the coverage instrument"
+        }
+        require(candles.all { it.intervalMinutes == coverage.intervalMinutes }) {
+            "All candles must use the coverage interval"
+        }
+        deleteCandles(coverage.instrumentId, coverage.intervalMinutes)
         if (candles.isNotEmpty()) upsertCandles(candles)
         upsertCoverage(coverage)
     }
