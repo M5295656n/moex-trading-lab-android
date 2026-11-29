@@ -396,9 +396,9 @@ private fun HistoryLoadingSection(
                         isLoading = true
                         resultMessage = null
                         try {
-                            val result = sync.syncInstrumentHistoryIncrementally(
+                            val result = sync.syncChartTimeframe(
                                 instrument = instrument.toIssInstrument(),
-                                intervalMinutes = interval,
+                                timeframeCode = interval,
                                 initialFrom = fromDate.trim().ifBlank { null }
                             )
                             resultMessage = "Получено свечей: ${result.candles.size}; страниц: ${result.pageCount}; пропущено строк: ${result.skippedRows}; статус: ${historyCompletenessLabel(result.completeness)}. Диапазон: ${result.firstBegin ?: "нет данных"} — ${result.lastBegin ?: "нет данных"}."
