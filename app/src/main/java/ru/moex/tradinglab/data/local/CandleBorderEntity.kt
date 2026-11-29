@@ -1,6 +1,7 @@
 package ru.moex.tradinglab.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 
 /**
  * Source-reported availability boundary for one MOEX ISS candle interval.
@@ -8,7 +9,8 @@ import androidx.room.Entity
  */
 @Entity(
     tableName = "candle_borders",
-    primaryKeys = ["instrumentId", "interval"]
+    primaryKeys = ["instrumentId", "interval"],
+    indices = [Index(value = ["instrumentId", "fetchedAtEpochMillis"])]
 )
 data class CandleBorderEntity(
     val instrumentId: String,
