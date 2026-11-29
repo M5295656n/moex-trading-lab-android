@@ -42,6 +42,20 @@ class MarketDataStorage(
     suspend fun latestCandleBegin(instrumentId: String, intervalMinutes: Int): String? =
         dao.getLatestCandleBegin(instrumentId, intervalMinutes)
 
+    suspend fun storedCandles(instrumentId: String, intervalMinutes: Int) =
+        dao.getAllCandles(instrumentId, intervalMinutes).map {
+            ru.moex.tradinglab.data.remote.IssCandle(
+                begin = it.begin,
+                end = it.end,
+                open = it.open,
+                high = it.high,
+                low = it.low,
+                close = it.close,
+                value = it.value,
+                volume = it.volume
+            )
+        }
+
     suspend fun saveHistory(
         instrumentId: String,
         intervalMinutes: Int,
@@ -75,6 +89,34 @@ class MarketDataStorage(
             freshnessStatus = freshnessStatus
         )
         dao.saveHistory(candles, coverage)
+    }
+
+    suspend fun replaceHistory(
+        instrumentId: String,
+        intervalMinutes: Int,
+        result: IssHistoryResult,
+        requestedFrom: String? = null,
+        requestedTill: String? = null
+    ) {
+        require(intervalMinutes > 0) { "intervalMinutes must be positive" }
+        val candles = result.candles.map {
+            MarketDataEntityMapper.candle(
+                item = it,
+                instrumentId = instrumentId,
+                intervalMinutes = intervalMinutes,
+                source = result.source,
+                fetchedAtEpochMillis = result.fetchedAtEpochMillis
+            )
+        }
+        val coverage = MarketDataEntityMapper.coverage(
+            result = result,
+            instrumentId = instrumentId,
+            intervalMinutes = intervalMinutes,
+            requestedFrom = requestedFrom,
+            requestedTill = requestedTill,
+            coverageId = "${instrumentId}:${intervalMinutes}:${result.fetchedAtEpochMillis}"
+        )
+        dao.replaceHistory(candles, coverage)
     }
 
     private fun String.toMarketKey(): String = when {
