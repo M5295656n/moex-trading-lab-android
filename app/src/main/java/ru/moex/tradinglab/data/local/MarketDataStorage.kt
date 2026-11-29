@@ -46,7 +46,7 @@ class MarketDataStorage(
                 )
             )
         } else items
-        dao.upsertCandleBorders(persisted)
+        dao.replaceCandleBorders(instrumentId, persisted)
     }
 
     suspend fun saveCatalog(result: IssCatalogResult) {
