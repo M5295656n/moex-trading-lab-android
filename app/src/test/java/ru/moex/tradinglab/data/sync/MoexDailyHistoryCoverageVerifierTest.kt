@@ -1,6 +1,7 @@
 package ru.moex.tradinglab.data.sync
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.moex.tradinglab.data.remote.MoexSessionPeriod
 import java.time.LocalDate
@@ -77,5 +78,42 @@ class MoexDailyHistoryCoverageVerifierTest {
             emptyList<String>(),
             MoexDailyHistoryCoverageVerifier.expectedDailyStarts(emptyList(), "SBER", "TQBR")
         )
+    }
+
+    @Test fun missingDailyCandleIsUnknownNotConfirmedGapBecauseNoTradesArePossible() {
+        val result = MoexDailyHistoryCoverageVerifier.classifyGapReport(
+            CandleGapAnalyzer.analyze(
+                observedStarts = listOf("2026-01-05 00:00:00"),
+                expectedStarts = listOf("2026-01-05 00:00:00", "2026-01-06 00:00:00")
+            )
+        )
+        assertTrue(result is HistoryVerificationResult.Unknown)
+        assertTrue((result as HistoryVerificationResult.Unknown).reason.contains("отсутствие сделок"))
+    }
+
+    @Test fun unexpectedTimestampRemainsAConfirmedDataDiscrepancy() {
+        val result = MoexDailyHistoryCoverageVerifier.classifyGapReport(
+            CandleGapAnalyzer.analyze(
+                observedStarts = listOf("2026-01-05 00:00:00", "2026-01-07 00:00:00"),
+                expectedStarts = listOf("2026-01-05 00:00:00")
+            )
+        )
+        assertEquals(
+            HistoryVerificationResult.GapsDetected(
+                missingStarts = emptyList(),
+                unexpectedStarts = listOf("2026-01-07 00:00:00")
+            ),
+            result
+        )
+    }
+
+    @Test fun completeMatchingSeriesIsVerified() {
+        val result = MoexDailyHistoryCoverageVerifier.classifyGapReport(
+            CandleGapAnalyzer.analyze(
+                observedStarts = listOf("2026-01-05 00:00:00", "2026-01-06 00:00:00"),
+                expectedStarts = listOf("2026-01-05 00:00:00", "2026-01-06 00:00:00")
+            )
+        )
+        assertEquals(HistoryVerificationResult.Verified(2, 2), result)
     }
 }
