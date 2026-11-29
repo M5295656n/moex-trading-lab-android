@@ -47,7 +47,7 @@ class MoexDailyHistoryCoverageVerifierTest {
         )
     }
 
-    @Test fun acceptsGenericRowsAndDeduplicatesMultipleSessionsPerDay() {
+    @Test fun ignoresGenericRowsAndDeduplicatesExactInstrumentSessionsPerDay() {
         assertEquals(
             listOf("2026-01-05 00:00:00"),
             MoexDailyHistoryCoverageVerifier.expectedDailyStarts(
@@ -55,6 +55,17 @@ class MoexDailyHistoryCoverageVerifierTest {
                     session("2026-01-05", secId = null, boardId = null),
                     session("2026-01-05", secId = "SBER", boardId = "TQBR")
                 ),
+                "SBER",
+                "TQBR"
+            )
+        )
+    }
+
+    @Test fun genericRowsAloneCannotProveAnInstrumentSchedule() {
+        assertEquals(
+            emptyList<String>(),
+            MoexDailyHistoryCoverageVerifier.expectedDailyStarts(
+                listOf(session("2026-01-05", secId = null, boardId = null)),
                 "SBER",
                 "TQBR"
             )
