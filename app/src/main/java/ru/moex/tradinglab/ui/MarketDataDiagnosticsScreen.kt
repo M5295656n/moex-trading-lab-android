@@ -477,6 +477,12 @@ private fun MarketInstrumentEntity.toIssInstrument(): IssInstrument {
     )
 }
 
+private fun candleBorderIntervalLabel(value: Int): String = when (value) {
+    10 -> "10м (исходные данные для 30м)"
+    60 -> "1ч (для 1ч и 4ч)"
+    else -> chartTimeframeLabel(value)
+}
+
 private fun chartTimeframeLabel(value: Int): String = when (value) {
     31 -> "1М"
     7 -> "1Н"
@@ -498,7 +504,7 @@ private fun CandleBordersSummary(items: List<CandleBorderEntity>) {
         } else {
             known.forEach { item ->
                 Text(
-                    "${chartTimeframeLabel(item.interval)}: ${item.begin ?: "начало неизвестно"} — ${item.end ?: "конец неизвестен"}",
+                    "${candleBorderIntervalLabel(item.interval)}: ${item.begin ?: "начало неизвестно"} — ${item.end ?: "конец неизвестно"}",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
