@@ -1,8 +1,10 @@
 package ru.moex.tradinglab
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.room.Room
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import ru.moex.tradinglab.data.local.MarketDataStorage
 import ru.moex.tradinglab.data.local.TradingLabDatabase
 import ru.moex.tradinglab.data.remote.MoexIssClient
@@ -27,6 +31,8 @@ import ru.moex.tradinglab.data.remote.MoexFuturesSpecificationRepository
 import ru.moex.tradinglab.data.remote.MoexPublicFuturesCatalogRepository
 import ru.moex.tradinglab.data.remote.SecuritiesListingArchiveClient
 import ru.moex.tradinglab.data.sync.MoexMarketDataSync
+import ru.moex.tradinglab.data.sync.SecuritiesListingAutoSync
+import ru.moex.tradinglab.data.sync.SecuritiesListingAutoSyncResult
 import ru.moex.tradinglab.data.sync.SecuritiesListingSync
 import ru.moex.tradinglab.ui.BacktestScreen
 import ru.moex.tradinglab.ui.ChartScreen
@@ -74,6 +80,10 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private val securitiesListingAutoSync by lazy {
+        SecuritiesListingAutoSync(applicationContext, securitiesListingSync)
+    }
+
     private val marketDataSync by lazy {
         MoexMarketDataSync(
             remote = MoexIssDataRepository(moexIssClient),
@@ -93,6 +103,19 @@ class MainActivity : ComponentActivity() {
                     publicFuturesCatalog = publicFuturesCatalog,
                     securitiesListingSync = securitiesListingSync
                 )
+            }
+        }
+
+        // Wait for a locally available shares catalog. This also covers first launch:
+        // if the catalog is populated later, its Room Flow emits and starts the sync.
+        lifecycleScope.launch {
+            database.marketDataDao().observeInstruments().first { instruments ->
+                instruments.any { it.market == "SHARES" && !it.boardId.isNullOrBlank() }
+            }
+            when (val result = securitiesListingAutoSync.syncIfDue()) {
+                is SecuritiesListingAutoSyncResult.Failed ->
+                    Log.w("MOEX-LAB", "Daily SecuritiesListing snapshot failed: ${result.message}")
+                else -> Unit
             }
         }
     }
