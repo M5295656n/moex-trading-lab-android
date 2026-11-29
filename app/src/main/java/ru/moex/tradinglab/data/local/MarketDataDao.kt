@@ -145,6 +145,13 @@ interface MarketDataDao {
     ): Int
 
     @Query("""
+        UPDATE history_coverage
+        SET gapCount = NULL, gapsJson = NULL
+        WHERE coverageId = :coverageId
+    """)
+    suspend fun clearCoverageQuality(coverageId: String): Int
+
+    @Query("""
         SELECT * FROM history_coverage
         WHERE instrumentId = :instrumentId AND intervalMinutes = :intervalMinutes
         ORDER BY fetchedAtEpochMillis DESC
