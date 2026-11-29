@@ -3,6 +3,7 @@ package ru.moex.tradinglab.data.sync
 import com.google.gson.Gson
 import ru.moex.tradinglab.data.local.MarketDataDao
 import ru.moex.tradinglab.data.remote.CalendarMarket
+import ru.moex.tradinglab.data.remote.HistoryCompleteness
 import ru.moex.tradinglab.data.remote.MoexCalendarRepository
 import ru.moex.tradinglab.data.remote.MoexSessionPeriod
 import java.time.LocalDate
@@ -49,6 +50,12 @@ class MoexDailyHistoryCoverageVerifier(
 
         val coverage = dao.getCoverageForRange(instrumentId, intervalMinutes, from, till)
             ?: return HistoryVerificationResult.Unknown("Нет записи покрытия для выбранного диапазона")
+        if (coverage.paginationStatus != HistoryCompleteness.COMPLETE.name) {
+            return HistoryVerificationResult.Unknown("Загрузка свечей не подтверждена как полная")
+        }
+        if (coverage.skippedRows != 0) {
+            return HistoryVerificationResult.Unknown("При загрузке свечей были пропущены строки ISS")
+        }
         val candles = dao.getCandles(instrumentId, intervalMinutes, from, till)
         val sessions = runCatching {
             calendar.loadSessionPeriods(
@@ -99,8 +106,9 @@ class MoexDailyHistoryCoverageVerifier(
             secId: String,
             boardId: String
         ): List<String> = sessions.asSequence()
-            .filter { it.secId == null || it.secId == secId }
-            .filter { it.boardId == null || it.boardId == boardId }
+            // The request is instrument/board-scoped. Generic rows cannot prove
+            // that a session belongs to this exact security and board.
+            .filter { it.secId == secId && it.boardId == boardId }
             .map { "${it.tradeDate} 00:00:00" }
             .distinct()
             .sorted()
