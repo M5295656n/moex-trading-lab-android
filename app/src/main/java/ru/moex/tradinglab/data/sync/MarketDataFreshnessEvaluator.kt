@@ -41,7 +41,8 @@ object MarketDataFreshnessEvaluator {
         expectedStarts: List<String>?,
         observedStarts: List<String>,
         intervalMinutes: Int,
-        now: LocalDateTime
+        now: LocalDateTime,
+        confirmedTradeStarts: Set<String> = emptySet()
     ): FreshnessReport {
         require(intervalMinutes > 0) { "intervalMinutes must be positive" }
         val nowText = now.format(formatter)
@@ -71,11 +72,13 @@ object MarketDataFreshnessEvaluator {
             return FreshnessReport(status, null, latestObserved, nowText)
         }
 
-        // A later but unexpected timestamp must not hide a missing expected candle.
-        val status = if (observedStarts.contains(latestCompleted.first)) {
-            MarketDataFreshness.FRESH
-        } else {
-            MarketDataFreshness.STALE
+        // A session schedule and candle boundary do not prove that this
+        // instrument traded in the interval. Missing candles are STALE only
+        // when an independent source confirms trading for this exact interval.
+        val status = when {
+            observedStarts.contains(latestCompleted.first) -> MarketDataFreshness.FRESH
+            latestCompleted.first in confirmedTradeStarts -> MarketDataFreshness.STALE
+            else -> MarketDataFreshness.UNKNOWN
         }
         return FreshnessReport(status, latestCompleted.first, latestObserved, nowText)
     }
