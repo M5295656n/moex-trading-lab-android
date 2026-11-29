@@ -104,6 +104,33 @@ class TradingLabDatabaseMigrationTest {
         assertEquals("COMPLETE", catalogRows.getString(2))
         catalogRows.close()
 
+        database.marketDataDao().replaceCandleBorders(
+            instrumentId = instrument.instrumentId,
+            items = listOf(
+                CandleBorderEntity(
+                    instrumentId = instrument.instrumentId,
+                    interval = 24,
+                    begin = "2010-01-01",
+                    end = "2026-11-28",
+                    source = "MOEX ISS",
+                    endpoint = "engines/stock/markets/shares/boards/TQBR/securities/SBER/candleborders",
+                    fetchedAtEpochMillis = 999,
+                    status = "AVAILABLE",
+                    skippedRows = 0
+                )
+            )
+        )
+        val borderRows = database.openHelper.readableDatabase.query(
+            "SELECT interval, begin, end, source FROM candle_borders WHERE instrumentId = 'SHARES:TQBR:SBER'"
+        )
+        assertEquals(1, borderRows.count)
+        borderRows.moveToFirst()
+        assertEquals(24, borderRows.getInt(0))
+        assertEquals("2010-01-01", borderRows.getString(1))
+        assertEquals("2026-11-28", borderRows.getString(2))
+        assertEquals("MOEX ISS", borderRows.getString(3))
+        borderRows.close()
+
         assertEquals(5, database.openHelper.readableDatabase.version)
     }
 
