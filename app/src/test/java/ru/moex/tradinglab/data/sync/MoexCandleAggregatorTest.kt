@@ -84,6 +84,22 @@ class MoexCandleAggregatorTest {
     }
 
     @Test
+    fun rejectsGroupWhenFinalSourceCandleIsShorterThanItsInterval() {
+        val result = MoexCandleAggregator.aggregate(
+            listOf(
+                candle("10:00", "11:00", 10.0, 11.0, 9.0, 10.5, 10.0, 1.0),
+                candle("11:00", "12:00", 10.5, 12.0, 10.0, 11.5, 20.0, 2.0),
+                candle("12:00", "13:00", 11.5, 13.0, 11.0, 12.5, 30.0, 3.0),
+                candle("13:00", "13:50", 12.5, 14.0, 12.0, 13.5, 40.0, 4.0)
+            ),
+            sourceIntervalMinutes = 60,
+            targetIntervalMinutes = 240
+        )
+
+        assertEquals(0, result.size)
+    }
+
+    @Test
     fun ignoresIncompleteTrailingGroup() {
         val result = MoexCandleAggregator.aggregate(
             listOf(
