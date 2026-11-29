@@ -9,6 +9,45 @@ import org.junit.Test
 
 class MoexIssDataRepositoryTest {
     @Test
+    fun buildsBoardSpecificCandleEndpointsForEachMarket() {
+        assertEquals(
+            "engines/stock/markets/shares/boards/TQBR/securities/SBER/candles",
+            MoexMarket.SHARES.candlesEndpoint("SBER", "TQBR")
+        )
+        assertEquals(
+            "engines/futures/markets/forts/boards/RFUD/securities/SiZ6/candles",
+            MoexMarket.FUTURES.candlesEndpoint("SiZ6", "RFUD")
+        )
+        assertEquals(
+            "engines/stock/markets/index/boards/INPF/securities/IMOEX/candles",
+            MoexMarket.INDICES.candlesEndpoint("IMOEX", "INPF")
+        )
+    }
+
+    @Test
+    fun fallsBackToMarketLevelEndpointOnlyWhenBoardIsUnknown() {
+        assertEquals(
+            "engines/stock/markets/shares/securities/SBER/candles",
+            MoexMarket.SHARES.candlesEndpoint("SBER")
+        )
+    }
+
+    @Test
+    fun buildsCandleBordersEndpointForSelectedBoard() {
+        assertEquals(
+            "engines/stock/markets/shares/boards/TQBR/securities/SBER/candleborders",
+            MoexMarket.SHARES.candleBordersEndpoint("SBER", "TQBR")
+        )
+    }
+
+    @Test
+    fun rejectsInvalidBoardIdentifiers() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            MoexMarket.SHARES.candlesEndpoint("SBER", "TQBR/../bad")
+        }
+    }
+
+    @Test
     fun loadsAllPagesUntilEmptyPageAndSortsCandles() = runBlocking {
         val client = FakeIssClient(
             pageSize = 2,
