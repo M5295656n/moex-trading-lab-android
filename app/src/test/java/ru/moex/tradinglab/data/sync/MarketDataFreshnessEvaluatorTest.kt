@@ -33,14 +33,37 @@ class MarketDataFreshnessEvaluatorTest {
         assertEquals(MarketDataFreshness.FRESH, result.status)
     }
 
-    @Test fun missingLatestExpectedCandleMeansStale() {
+    @Test fun missingLatestIntradayCandleWithoutTradeEvidenceIsUnknown() {
         val result = MarketDataFreshnessEvaluator.evaluate(
             listOf("2026-11-23 16:00:00", "2026-11-23 17:00:00"),
             listOf("2026-11-23 16:00:00"),
             60,
             now
         )
+        assertEquals(MarketDataFreshness.UNKNOWN, result.status)
+        assertEquals("2026-11-23 17:00:00", result.latestExpectedCompletedStart)
+    }
+
+    @Test fun missingLatestIntradayCandleWithConfirmedTradeEvidenceIsStale() {
+        val result = MarketDataFreshnessEvaluator.evaluate(
+            listOf("2026-11-23 16:00:00", "2026-11-23 17:00:00"),
+            listOf("2026-11-23 16:00:00"),
+            60,
+            now,
+            confirmedTradeStarts = setOf("2026-11-23 17:00:00")
+        )
         assertEquals(MarketDataFreshness.STALE, result.status)
+    }
+
+    @Test fun unexpectedLaterIntradayTimestampDoesNotHideMissingExpectedCandle() {
+        val result = MarketDataFreshnessEvaluator.evaluate(
+            listOf("2026-11-23 16:00:00", "2026-11-23 17:00:00"),
+            listOf("2026-11-23 16:00:00", "2026-11-23 17:30:00"),
+            60,
+            now
+        )
+        assertEquals(MarketDataFreshness.UNKNOWN, result.status)
+        assertEquals("2026-11-23 17:00:00", result.latestExpectedCompletedStart)
     }
 
     @Test fun incompleteCurrentCandleIsNotExpectedToBePresentYet() {
