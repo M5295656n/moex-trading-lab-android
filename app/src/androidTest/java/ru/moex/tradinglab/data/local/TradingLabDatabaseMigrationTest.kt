@@ -45,7 +45,8 @@ class TradingLabDatabaseMigrationTest {
         database = Room.databaseBuilder(context, TradingLabDatabase::class.java, databaseName)
             .addMigrations(
                 TradingLabDatabase.MIGRATION_1_2,
-                TradingLabDatabase.MIGRATION_2_3
+                TradingLabDatabase.MIGRATION_2_3,
+                TradingLabDatabase.MIGRATION_3_4
             )
             .build()
     }
@@ -102,7 +103,7 @@ class TradingLabDatabaseMigrationTest {
         assertEquals("COMPLETE", catalogRows.getString(2))
         catalogRows.close()
 
-        assertEquals(3, database.openHelper.readableDatabase.version)
+        assertEquals(4, database.openHelper.readableDatabase.version)
     }
 
     @Test
@@ -125,18 +126,14 @@ class TradingLabDatabaseMigrationTest {
         legacy.version = 1
         legacy.close()
 
-        val version3 = Room.databaseBuilder(context, TradingLabDatabase::class.java, fixtureName)
+        val version3 = Room.databaseBuilder(context, RoomV3FixtureDatabase::class.java, fixtureName)
             .addMigrations(TradingLabDatabase.MIGRATION_1_2, TradingLabDatabase.MIGRATION_2_3)
             .build()
         assertEquals(3, version3.openHelper.readableDatabase.version)
         version3.close()
 
         val version4 = Room.databaseBuilder(context, TradingLabDatabase::class.java, fixtureName)
-            .addMigrations(
-                TradingLabDatabase.MIGRATION_1_2,
-                TradingLabDatabase.MIGRATION_2_3,
-                TradingLabDatabase.MIGRATION_3_4
-            )
+            .addMigrations(TradingLabDatabase.MIGRATION_3_4)
             .build()
         val db = version4.openHelper.readableDatabase
         assertEquals(4, db.version)
