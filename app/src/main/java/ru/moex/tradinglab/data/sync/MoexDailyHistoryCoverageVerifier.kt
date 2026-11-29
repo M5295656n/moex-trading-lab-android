@@ -19,8 +19,7 @@ sealed interface HistoryVerificationResult {
 
 /**
  * Verifies daily share candles against MOEX's instrument+board session schedule.
- * Other markets and intraday intervals remain UNKNOWN until their session-type
- * and candle-boundary rules are implemented and independently tested.
+ * A session alone does not prove that a security had trades on that date.
  */
 class MoexDailyHistoryCoverageVerifier(
     private val dao: MarketDataDao,
@@ -74,14 +73,15 @@ class MoexDailyHistoryCoverageVerifier(
             return HistoryVerificationResult.Unknown("MOEX не вернула применимое расписание инструмента и борда")
         }
         val report = CandleGapAnalyzer.analyze(candles.map { it.begin }, expected)
-        if (!report.evaluated) {
-            return HistoryVerificationResult.Unknown("Расписание не удалось проверить")
+        val classification = classifyGapReport(report)
+        if (classification is HistoryVerificationResult.Unknown) {
+            return classification
         }
 
-        val discrepancies = buildList {
-            report.missingStarts.forEach { add("MISSING:$it") }
-            report.unexpectedStarts.forEach { add("UNEXPECTED:$it") }
-        }
+        // Only confirmed unexpected timestamps are persisted as quality issues.
+        // Missing daily candles remain UNKNOWN until a source can prove whether
+        // the security traded on that date or the candle data was lost.
+        val discrepancies = report.unexpectedStarts.map { "UNEXPECTED:$it" }
         val updated = dao.updateCoverageQuality(
             coverageId = coverage.coverageId,
             gapCount = discrepancies.size,
@@ -90,15 +90,32 @@ class MoexDailyHistoryCoverageVerifier(
         if (updated != 1) {
             return HistoryVerificationResult.Unknown("Не удалось сохранить результат проверки покрытия")
         }
-        return if (discrepancies.isEmpty()) {
-            HistoryVerificationResult.Verified(expected.size, candles.size)
-        } else {
-            HistoryVerificationResult.GapsDetected(report.missingStarts, report.unexpectedStarts)
-        }
+        return classification
     }
 
     companion object {
         const val DAILY_INTERVAL_MINUTES = 24
+
+        internal fun classifyGapReport(report: CandleGapReport): HistoryVerificationResult {
+            if (!report.evaluated || report.expectedCount == null || report.observedExpectedCount == null) {
+                return HistoryVerificationResult.Unknown("Расписание не удалось проверить")
+            }
+            if (report.missingStarts.isNotEmpty()) {
+                return HistoryVerificationResult.Unknown(
+                    "Нет дневной свечи за ${report.missingStarts.size} торговых дат. По одному расписанию нельзя отличить отсутствие сделок от пропуска данных MOEX ISS."
+                )
+            }
+            if (report.unexpectedStarts.isNotEmpty()) {
+                return HistoryVerificationResult.GapsDetected(
+                    missingStarts = emptyList(),
+                    unexpectedStarts = report.unexpectedStarts
+                )
+            }
+            return HistoryVerificationResult.Verified(
+                expectedCandles = report.expectedCount,
+                observedCandles = report.observedExpectedCount
+            )
+        }
 
         /** Daily ISS candle timestamps are normalized to midnight on the trading date. */
         internal fun expectedDailyStarts(
@@ -106,8 +123,6 @@ class MoexDailyHistoryCoverageVerifier(
             secId: String,
             boardId: String
         ): List<String> = sessions.asSequence()
-            // The request is instrument/board-scoped. Generic rows cannot prove
-            // that a session belongs to this exact security and board.
             .filter { it.secId == secId && it.boardId == boardId }
             .map { "${it.tradeDate} 00:00:00" }
             .distinct()
