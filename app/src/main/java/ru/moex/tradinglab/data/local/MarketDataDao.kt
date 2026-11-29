@@ -88,6 +88,16 @@ interface MarketDataDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCandleBorders(items: List<CandleBorderEntity>)
 
+    @Query("DELETE FROM candle_borders WHERE instrumentId = :instrumentId")
+    suspend fun deleteCandleBorders(instrumentId: String)
+
+    @Transaction
+    suspend fun replaceCandleBorders(instrumentId: String, items: List<CandleBorderEntity>) {
+        require(items.all { it.instrumentId == instrumentId })
+        deleteCandleBorders(instrumentId)
+        if (items.isNotEmpty()) upsertCandleBorders(items)
+    }
+
     @Query("""
         SELECT * FROM candle_borders
         WHERE instrumentId = :instrumentId
