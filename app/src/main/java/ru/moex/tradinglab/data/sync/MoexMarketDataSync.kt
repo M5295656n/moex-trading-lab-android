@@ -65,6 +65,64 @@ class MoexMarketDataSync(
     }
 
     /**
+     * Loads one of the chart's six supported timeframes. MOEX ISS has native
+     * intervals for month/week/day/hour; 30-minute and 4-hour series are
+     * conservatively derived from complete contiguous 10-minute and hourly
+     * candles respectively.
+     */
+    suspend fun syncChartTimeframe(
+        instrument: IssInstrument,
+        timeframeCode: Int,
+        initialFrom: String? = null,
+        till: String? = null,
+        pageSize: Int = MoexIssDataRepository.DEFAULT_PAGE_SIZE,
+        maxPages: Int = MoexIssDataRepository.DEFAULT_MAX_PAGES
+    ): IssHistoryResult {
+        require(timeframeCode in CHART_TIMEFRAMES) { "Unsupported chart timeframe: " + timeframeCode }
+        if (timeframeCode in SUPPORTED_INTERVALS) {
+            return syncInstrumentHistoryIncrementally(
+                instrument, timeframeCode, initialFrom, till, pageSize, maxPages
+            )
+        }
+
+        val (sourceInterval, groupSize) = when (timeframeCode) {
+            30 -> 10 to 3
+            240 -> 60 to 4
+            else -> error("No source interval configured for timeframe $timeframeCode")
+        }
+        val baseResult = syncInstrumentHistoryIncrementally(
+            instrument = instrument,
+            intervalMinutes = sourceInterval,
+            initialFrom = initialFrom,
+            till = till,
+            pageSize = pageSize,
+            maxPages = maxPages
+        )
+        val instrumentId = MarketDataEntityMapper.instrumentId(
+            instrument.secId, instrument.market.name, instrument.boardId
+        )
+        val baseCandles = storage.storedCandles(instrumentId, sourceInterval)
+        val aggregated = MoexCandleAggregator.aggregate(
+            sourceCandles = baseCandles,
+            sourceIntervalMinutes = sourceInterval,
+            targetIntervalMinutes = timeframeCode
+        )
+        val derivedResult = baseResult.copy(
+            candles = aggregated,
+            source = "MOEX ISS (агрегация из ${sourceInterval} мин)",
+            endpoint = baseResult.endpoint + "?interval=${sourceInterval} (derived ${timeframeCode}m)"
+        )
+        storage.replaceHistory(
+            instrumentId = instrumentId,
+            intervalMinutes = timeframeCode,
+            result = derivedResult,
+            requestedFrom = initialFrom,
+            requestedTill = till
+        )
+        return derivedResult
+    }
+
+    /**
      * Refreshes an existing series from its last stored candle, inclusive.
      * Re-fetching that boundary candle lets ISS correct a still-forming candle;
      * Room's composite key replaces it without duplicating history. For an empty
@@ -95,8 +153,10 @@ class MoexMarketDataSync(
     }
 
     companion object {
-        /** MOEX ISS candle interval values are expressed in minutes; 24 denotes daily candles. */
-        val SUPPORTED_INTERVALS = setOf(1, 10, 60, 24)
+        /** Native MOEX ISS candle codes: 1/10/60 minutes, 24 day, 7 week, 31 month. */
+        val SUPPORTED_INTERVALS = setOf(1, 10, 60, 24, 7, 31)
+        /** Chart keys additionally include derived 30-minute and 4-hour series. */
+        val CHART_TIMEFRAMES = setOf(31, 7, 24, 240, 60, 30)
     }
 }
 
