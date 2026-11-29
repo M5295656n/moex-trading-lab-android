@@ -3,7 +3,6 @@ package ru.moex.tradinglab.data.sync
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import ru.moex.tradinglab.data.remote.MoexMoscowClock
 import java.time.LocalDate
 
@@ -32,32 +31,29 @@ class SecuritiesListingAutoSync(
     suspend fun syncIfDue(): SecuritiesListingAutoSyncResult {
         if (!mutex.tryLock()) return SecuritiesListingAutoSyncResult.InProgress
         try {
-            return mutex.withLock {
-                val today = todayProvider()
-                val todayText = today.toString()
-                val lastAttempt = preferences.getString(KEY_LAST_ATTEMPT_DATE, null)
-                if (!SecuritiesListingAutoSyncPolicy.shouldAttempt(todayText, lastAttempt)) {
-                    return@withLock SecuritiesListingAutoSyncResult.AlreadyAttemptedToday
-                }
+            val todayText = todayProvider().toString()
+            val lastAttempt = preferences.getString(KEY_LAST_ATTEMPT_DATE, null)
+            if (!SecuritiesListingAutoSyncPolicy.shouldAttempt(todayText, lastAttempt)) {
+                return SecuritiesListingAutoSyncResult.AlreadyAttemptedToday
+            }
 
-                try {
-                    when (val result = sync.syncLatestSnapshot()) {
-                        SecuritiesListingSyncResult.NoShareCatalog ->
-                            SecuritiesListingAutoSyncResult.CatalogUnavailable
-                        is SecuritiesListingSyncResult.Saved -> {
-                            preferences.edit().putString(KEY_LAST_ATTEMPT_DATE, todayText).apply()
-                            SecuritiesListingAutoSyncResult.Completed(result)
-                        }
+            return try {
+                when (val result = sync.syncLatestSnapshot()) {
+                    SecuritiesListingSyncResult.NoShareCatalog ->
+                        SecuritiesListingAutoSyncResult.CatalogUnavailable
+                    is SecuritiesListingSyncResult.Saved -> {
+                        preferences.edit().putString(KEY_LAST_ATTEMPT_DATE, todayText).apply()
+                        SecuritiesListingAutoSyncResult.Completed(result)
                     }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    // Avoid retrying on every Activity recreation; the next app day retries.
-                    preferences.edit().putString(KEY_LAST_ATTEMPT_DATE, todayText).apply()
-                    SecuritiesListingAutoSyncResult.Failed(
-                        error.message ?: error.javaClass.simpleName
-                    )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // Avoid retrying on every Activity recreation; the next app day retries.
+                preferences.edit().putString(KEY_LAST_ATTEMPT_DATE, todayText).apply()
+                SecuritiesListingAutoSyncResult.Failed(
+                    error.message ?: error.javaClass.simpleName
+                )
             }
         } finally {
             mutex.unlock()
