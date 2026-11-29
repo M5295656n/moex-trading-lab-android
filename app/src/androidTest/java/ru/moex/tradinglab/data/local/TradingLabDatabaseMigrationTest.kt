@@ -46,7 +46,8 @@ class TradingLabDatabaseMigrationTest {
             .addMigrations(
                 TradingLabDatabase.MIGRATION_1_2,
                 TradingLabDatabase.MIGRATION_2_3,
-                TradingLabDatabase.MIGRATION_3_4
+                TradingLabDatabase.MIGRATION_3_4,
+                TradingLabDatabase.MIGRATION_4_5
             )
             .build()
     }
@@ -103,7 +104,7 @@ class TradingLabDatabaseMigrationTest {
         assertEquals("COMPLETE", catalogRows.getString(2))
         catalogRows.close()
 
-        assertEquals(4, database.openHelper.readableDatabase.version)
+        assertEquals(5, database.openHelper.readableDatabase.version)
     }
 
     @Test
@@ -133,10 +134,10 @@ class TradingLabDatabaseMigrationTest {
         version3.close()
 
         val version4 = Room.databaseBuilder(context, TradingLabDatabase::class.java, fixtureName)
-            .addMigrations(TradingLabDatabase.MIGRATION_3_4)
+            .addMigrations(TradingLabDatabase.MIGRATION_3_4, TradingLabDatabase.MIGRATION_4_5)
             .build()
         val db = version4.openHelper.readableDatabase
-        assertEquals(4, db.version)
+        assertEquals(5, db.version)
 
         val legacyRows = db.query("SELECT secId FROM instruments WHERE secId = 'GAZP'")
         assertEquals(1, legacyRows.count)
@@ -148,6 +149,9 @@ class TradingLabDatabaseMigrationTest {
         val entries = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'securities_listing_entries'")
         assertEquals(1, entries.count)
         entries.close()
+        val borders = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'candle_borders'")
+        assertEquals(1, borders.count)
+        borders.close()
         version4.close()
         context.deleteDatabase(fixtureName)
     }
