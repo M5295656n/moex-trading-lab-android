@@ -75,9 +75,9 @@ fun ChartScreen(
             isLoadingHistory = true
             loadError = null
             try {
-                sync.syncInstrumentHistoryIncrementally(
+                sync.syncChartTimeframe(
                     instrument = instrument.toIssInstrument(),
-                    intervalMinutes = interval
+                    timeframeCode = interval
                 )
             } catch (error: Exception) {
                 loadError = error.message ?: error.javaClass.simpleName
@@ -206,16 +206,27 @@ fun ChartScreen(
                             Text("Выбрать другой инструмент")
                         }
                         Text("Таймфрейм", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(1, 10, 60, 24).forEach { value ->
-                                OutlinedButton(
-                                    onClick = {
-                                        interval = value
-                                        loadError = null
-                                    },
-                                    enabled = !isLoadingHistory
-                                ) {
-                                    Text(if (value == 24) "1д" else "${value}м")
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(
+                                31 to "1М",
+                                7 to "1Н",
+                                24 to "1Д",
+                                240 to "4ч",
+                                60 to "1ч",
+                                30 to "30м"
+                            ).chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    row.forEach { (value, label) ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                interval = value
+                                                loadError = null
+                                            },
+                                            enabled = !isLoadingHistory
+                                        ) {
+                                            Text(label)
+                                        }
+                                    }
                                 }
                             }
                         }
