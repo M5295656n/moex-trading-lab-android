@@ -29,15 +29,20 @@ internal object MoexCandleAggregator {
 
         sorted.forEach { candle ->
             val begin = parse(candle.begin)
+            val end = candle.end?.let(::parse)
+            val duration = end?.let { Duration.between(begin, it).seconds }
+            val isCompleteSourceCandle = duration != null &&
+                duration in (sourceIntervalMinutes * 60L - 1)..(sourceIntervalMinutes * 60L)
+            if (!isCompleteSourceCandle) {
+                segments.add(mutableListOf())
+                return@forEach
+            }
+
             val previous = segments.lastOrNull()?.lastOrNull()
             val contiguous = previous?.let { prior ->
-                val priorBegin = parse(prior.begin)
                 val priorEnd = prior.end?.let(::parse)
-                val duration = priorEnd?.let { Duration.between(priorBegin, it).seconds }
                 val gap = priorEnd?.let { Duration.between(it, begin).seconds }
-                duration != null &&
-                    duration in (sourceIntervalMinutes * 60L - 1)..(sourceIntervalMinutes * 60L) &&
-                    gap != null && gap in 0L..1L
+                gap != null && gap in 0L..1L
             } ?: false
 
             if (!contiguous) segments.add(mutableListOf())
