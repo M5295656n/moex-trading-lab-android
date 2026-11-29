@@ -75,7 +75,12 @@ class MoexDailyHistoryCoverageVerifier(
         val report = CandleGapAnalyzer.analyze(candles.map { it.begin }, expected)
         val classification = classifyGapReport(report)
         if (classification is HistoryVerificationResult.Unknown) {
-            return classification
+            // Remove any stale gap count written by an older, less conservative
+            // verifier so an unclassified no-trade date is never shown as a gap.
+            val cleared = dao.clearCoverageQuality(coverage.coverageId)
+            return if (cleared == 1) classification else {
+                HistoryVerificationResult.Unknown("Не удалось сбросить неподтверждённую оценку пропусков")
+            }
         }
 
         // Only confirmed unexpected timestamps are persisted as quality issues.
