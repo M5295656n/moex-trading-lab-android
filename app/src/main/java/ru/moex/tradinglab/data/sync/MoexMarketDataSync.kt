@@ -85,9 +85,9 @@ class MoexMarketDataSync(
             )
         }
 
-        val (sourceInterval, groupSize) = when (timeframeCode) {
-            30 -> 10 to 3
-            240 -> 60 to 4
+        val sourceInterval = when (timeframeCode) {
+            30 -> 10
+            240 -> 60
             else -> error("No source interval configured for timeframe $timeframeCode")
         }
         val baseResult = syncInstrumentHistoryIncrementally(
