@@ -83,13 +83,26 @@ class MarketDataFreshnessEvaluatorTest {
         assertEquals("2026-11-23 00:00:00", result.latestExpectedCompletedStart)
     }
 
-    @Test fun missingDailyCandleAfterActualCloseIsStale() {
+    @Test fun missingDailyCandleAfterCloseWithoutTradeEvidenceIsUnknown() {
         val result = MarketDataFreshnessEvaluator.evaluateDaily(
             sessions = listOf(session("2026-11-23", "10:00:00", "18:50:00")),
             secId = "SBER",
             boardId = "TQBR",
             observedStarts = listOf("2026-11-20 00:00:00"),
             now = LocalDateTime.parse("2026-11-23 18:51:00", formatter)
+        )
+        assertEquals(MarketDataFreshness.UNKNOWN, result.status)
+        assertEquals("2026-11-23 00:00:00", result.latestExpectedCompletedStart)
+    }
+
+    @Test fun missingDailyCandleWithConfirmedTradeEvidenceIsStale() {
+        val result = MarketDataFreshnessEvaluator.evaluateDaily(
+            sessions = listOf(session("2026-11-23", "10:00:00", "18:50:00")),
+            secId = "SBER",
+            boardId = "TQBR",
+            observedStarts = listOf("2026-11-20 00:00:00"),
+            now = LocalDateTime.parse("2026-11-23 18:51:00", formatter),
+            confirmedTradeDates = setOf(LocalDate.parse("2026-11-23"))
         )
         assertEquals(MarketDataFreshness.STALE, result.status)
     }
@@ -102,7 +115,7 @@ class MarketDataFreshnessEvaluatorTest {
             observedStarts = listOf("2026-11-24 00:00:00"),
             now = LocalDateTime.parse("2026-11-23 18:51:00", formatter)
         )
-        assertEquals(MarketDataFreshness.STALE, result.status)
+        assertEquals(MarketDataFreshness.UNKNOWN, result.status)
     }
 
     @Test fun scheduleForAnotherInstrumentOrBoardCannotConfirmFreshness() {

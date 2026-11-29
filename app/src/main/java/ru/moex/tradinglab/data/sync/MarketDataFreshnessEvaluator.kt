@@ -95,7 +95,8 @@ object MarketDataFreshnessEvaluator {
         secId: String,
         boardId: String,
         observedStarts: List<String>,
-        now: LocalDateTime
+        now: LocalDateTime,
+        confirmedTradeDates: Set<LocalDate> = emptySet()
     ): FreshnessReport {
         val nowText = now.format(formatter)
         val latestObserved = observedStarts.maxOrNull()
@@ -137,10 +138,13 @@ object MarketDataFreshnessEvaluator {
         val observedDates = observedStarts.mapNotNull { value ->
             runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
         }.toSet()
-        val status = if (latestCompletedDate in observedDates) {
-            MarketDataFreshness.FRESH
-        } else {
-            MarketDataFreshness.STALE
+        // A session schedule proves that trading was scheduled, not that this
+        // instrument actually traded. Missing candles are STALE only when an
+        // independent source confirms at least one trade on the completed date.
+        val status = when {
+            latestCompletedDate in observedDates -> MarketDataFreshness.FRESH
+            latestCompletedDate in confirmedTradeDates -> MarketDataFreshness.STALE
+            else -> MarketDataFreshness.UNKNOWN
         }
         return FreshnessReport(status, expectedStart, latestObserved, nowText)
     }
