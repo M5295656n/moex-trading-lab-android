@@ -112,6 +112,9 @@ interface MarketDataDao {
     """)
     suspend fun getCandleBorder(instrumentId: String, interval: Int): CandleBorderEntity?
 
+    @Query("SELECT MAX(fetchedAtEpochMillis) FROM candle_borders WHERE instrumentId = :instrumentId")
+    suspend fun getLatestCandleBordersFetchedAt(instrumentId: String): Long?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCandles(items: List<CandleEntity>)
 
