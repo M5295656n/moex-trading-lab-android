@@ -156,7 +156,23 @@ class MoexMarketDataSync(
             instrument.secId, instrument.market.name, instrument.boardId
         )
         val lastStoredBegin = storage.latestCandleBegin(instrumentId, intervalMinutes)
-        val from = IncrementalHistoryPlanner.nextFrom(lastStoredBegin, initialFrom)
+        val now = System.currentTimeMillis()
+        var border = storage.candleBorder(instrumentId, intervalMinutes)
+        if (border == null || now - border.fetchedAtEpochMillis !in 0..CandleHistoryRangePlanner.MAX_BORDER_AGE_MILLIS) {
+            // candleborders is advisory metadata. Refresh it periodically, but never
+            // make candle loading depend on this optional endpoint being available.
+            border = runCatching {
+                syncInstrumentCandleBorders(instrument)
+                storage.candleBorder(instrumentId, intervalMinutes)
+            }.getOrNull()
+        }
+        val from = CandleHistoryRangePlanner.resolveFrom(
+            lastStoredBegin = lastStoredBegin,
+            initialFrom = initialFrom,
+            border = border,
+            requestedInterval = intervalMinutes,
+            nowEpochMillis = now
+        )
         return syncInstrumentHistory(
             instrument = instrument,
             intervalMinutes = intervalMinutes,
