@@ -5,6 +5,8 @@ import ru.moex.tradinglab.data.local.MarketDataStorage
 import ru.moex.tradinglab.data.remote.IssCatalogResult
 import ru.moex.tradinglab.data.remote.IssHistoryResult
 import ru.moex.tradinglab.data.remote.IssInstrument
+import ru.moex.tradinglab.data.remote.IssCandleBordersResult
+import ru.moex.tradinglab.data.remote.MoexCandleBordersRepository
 import ru.moex.tradinglab.data.remote.MoexIssDataRepository
 import ru.moex.tradinglab.data.remote.MoexMarket
 
@@ -14,8 +16,21 @@ import ru.moex.tradinglab.data.remote.MoexMarket
  */
 class MoexMarketDataSync(
     private val remote: MoexIssDataRepository,
-    private val storage: MarketDataStorage
+    private val storage: MarketDataStorage,
+    private val candleBordersRemote: MoexCandleBordersRepository
 ) {
+    suspend fun syncInstrumentCandleBorders(
+        instrument: IssInstrument
+    ): IssCandleBordersResult {
+        val instrumentId = MarketDataEntityMapper.instrumentId(
+            instrument.secId, instrument.market.name, instrument.boardId
+        )
+        storage.saveInstrument(instrument)
+        val result = candleBordersRemote.load(instrument)
+        storage.saveCandleBorders(instrumentId, result)
+        return result
+    }
+
     suspend fun syncCatalog(
         market: MoexMarket,
         pageSize: Int = MoexIssDataRepository.DEFAULT_PAGE_SIZE,

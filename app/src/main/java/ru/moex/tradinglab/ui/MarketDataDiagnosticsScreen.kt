@@ -33,11 +33,13 @@ import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.launch
+import ru.moex.tradinglab.data.local.CandleBorderEntity
 import ru.moex.tradinglab.data.local.CatalogSyncEntity
 import ru.moex.tradinglab.data.local.HistoryCoverageEntity
 import ru.moex.tradinglab.data.local.MarketDataDao
 import ru.moex.tradinglab.data.local.MarketInstrumentEntity
 import ru.moex.tradinglab.data.local.SecuritiesListingDao
+import ru.moex.tradinglab.data.remote.CandleBordersStatus
 import ru.moex.tradinglab.data.remote.HistoryCompleteness
 import ru.moex.tradinglab.data.remote.IssInstrument
 import ru.moex.tradinglab.data.remote.MoexMarket
@@ -252,12 +254,18 @@ private fun HistoryLoadingSection(
     var interval by remember { mutableStateOf(24) }
     var fromDate by remember { mutableStateOf("2000-01-01") }
     var isLoading by remember { mutableStateOf(false) }
+    var isBordersLoading by remember { mutableStateOf(false) }
+    var borderMessage by remember { mutableStateOf<String?>(null) }
     var resultMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val coverageFlow = remember(selected?.instrumentId, interval) {
         dao.observeCoverage(selected?.instrumentId.orEmpty(), interval)
     }
     val coverage by coverageFlow.collectAsState(initial = emptyList())
+    val bordersFlow = remember(selected?.instrumentId) {
+        dao.observeCandleBorders(selected?.instrumentId.orEmpty())
+    }
+    val borders by bordersFlow.collectAsState(initial = emptyList())
     val candlesFlow = remember(selected?.instrumentId, interval) {
         dao.observeCandles(selected?.instrumentId.orEmpty(), interval)
     }
@@ -318,14 +326,54 @@ private fun HistoryLoadingSection(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+            if (selected != null) {
+                Button(
+                    onClick = {
+                        val item = selected ?: return@Button
+                        scope.launch {
+                            isBordersLoading = true
+                            borderMessage = null
+                            try {
+                                val result = sync.syncInstrumentCandleBorders(item.toIssInstrument())
+                                borderMessage = when (result.status) {
+                                    CandleBordersStatus.AVAILABLE ->
+                                        "ISS сообщил диапазоны для ${result.borders.size} интервалов; пропущено строк: ${result.skippedRows}."
+                                    CandleBordersStatus.EMPTY ->
+                                        "ISS вернул пустую таблицу borders. Это не доказывает отсутствие свечей в других публичных ресурсах."
+                                    CandleBordersStatus.INVALID_RESPONSE ->
+                                        "ISS вернул строки, но не удалось распознать интервалы. Пропущено: ${result.skippedRows}."
+                                }
+                            } catch (error: Exception) {
+                                borderMessage = "Ошибка проверки диапазонов: ${error.message ?: error.javaClass.simpleName}. Предыдущий снимок сохранён."
+                            } finally {
+                                isBordersLoading = false
+                            }
+                        }
+                    },
+                    enabled = !isBordersLoading && !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isBordersLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Проверить доступные интервалы ISS")
+                    }
+                }
+                borderMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+                if (borders.isNotEmpty()) {
+                    CandleBordersSummary(borders)
+                }
+            }
             Text("Таймфрейм", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1, 10, 60, 24).forEach { value ->
+                listOf(31, 7, 24, 240, 60, 30).forEach { value ->
                     OutlinedButton(
                         onClick = { interval = value },
                         enabled = !isLoading
                     ) {
-                        Text(if (value == 24) "1д" else "${value}м")
+                        Text(chartTimeframeLabel(value))
                     }
                 }
             }
@@ -348,9 +396,9 @@ private fun HistoryLoadingSection(
                         isLoading = true
                         resultMessage = null
                         try {
-                            val result = sync.syncInstrumentHistoryIncrementally(
+                            val result = sync.syncChartTimeframe(
                                 instrument = instrument.toIssInstrument(),
-                                intervalMinutes = interval,
+                                timeframeCode = interval,
                                 initialFrom = fromDate.trim().ifBlank { null }
                             )
                             resultMessage = "Получено свечей: ${result.candles.size}; страниц: ${result.pageCount}; пропущено строк: ${result.skippedRows}; статус: ${historyCompletenessLabel(result.completeness)}. Диапазон: ${result.firstBegin ?: "нет данных"} — ${result.lastBegin ?: "нет данных"}."
@@ -371,7 +419,7 @@ private fun HistoryLoadingSection(
                 }
             }
             Text(
-                "За один запуск — до ${MoexMarketDataSyncHistoryLimit.MAX_CANDLES_PER_RUN} свечей (200 страниц по 500). Статус «достигнут лимит» означает, что история загружена не полностью.",
+                "Доступность 30м проверяется по исходному интервалу 10м, а 4ч — по 1ч. Для производных рядов используются только полные непрерывные группы. За один запуск — до ${MoexMarketDataSyncHistoryLimit.MAX_CANDLES_PER_RUN} исходных свечей.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -427,6 +475,43 @@ private fun MarketInstrumentEntity.toIssInstrument(): IssInstrument {
         source = source,
         rawFields = fields
     )
+}
+
+private fun candleBorderIntervalLabel(value: Int): String = when (value) {
+    10 -> "10м (исходные данные для 30м)"
+    60 -> "1ч (для 1ч и 4ч)"
+    else -> chartTimeframeLabel(value)
+}
+
+private fun chartTimeframeLabel(value: Int): String = when (value) {
+    31 -> "1М"
+    7 -> "1Н"
+    24 -> "1Д"
+    240 -> "4ч"
+    60 -> "1ч"
+    30 -> "30м"
+    else -> "${value}м"
+}
+
+@Composable
+private fun CandleBordersSummary(items: List<CandleBorderEntity>) {
+    val latest = items.maxByOrNull(CandleBorderEntity::fetchedAtEpochMillis) ?: return
+    val known = items.filter { it.interval > 0 }
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("Доступность по данным MOEX ISS", style = MaterialTheme.typography.titleSmall)
+        if (known.isEmpty()) {
+            Text("Статус: ${latest.status}. Диапазоны не получены.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            known.forEach { item ->
+                Text(
+                    "${candleBorderIntervalLabel(item.interval)}: ${item.begin ?: "начало неизвестно"} — ${item.end ?: "конец неизвестно"}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        Text("Источник: ${latest.source} · получено: ${formatTimestamp(latest.fetchedAtEpochMillis)}", style = MaterialTheme.typography.labelSmall)
+        Text("Это границы доступности ресурса, а не гарантия наличия каждой свечи внутри диапазона.", style = MaterialTheme.typography.labelSmall)
+    }
 }
 
 private fun historyCompletenessLabel(value: HistoryCompleteness): String = when (value) {

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import ru.moex.tradinglab.data.local.MarketDataStorage
 import ru.moex.tradinglab.data.local.TradingLabDatabase
+import ru.moex.tradinglab.data.remote.MoexCandleBordersRepository
 import ru.moex.tradinglab.data.remote.MoexIssClient
 import ru.moex.tradinglab.data.remote.MoexIssDataRepository
 import ru.moex.tradinglab.data.remote.MoexCalendarRepository
@@ -67,7 +68,8 @@ class MainActivity : ComponentActivity() {
             .addMigrations(
                 TradingLabDatabase.MIGRATION_1_2,
                 TradingLabDatabase.MIGRATION_2_3,
-                TradingLabDatabase.MIGRATION_3_4
+                TradingLabDatabase.MIGRATION_3_4,
+                TradingLabDatabase.MIGRATION_4_5
             )
             .build()
     }
@@ -87,7 +89,8 @@ class MainActivity : ComponentActivity() {
     private val marketDataSync by lazy {
         MoexMarketDataSync(
             remote = MoexIssDataRepository(moexIssClient),
-            storage = MarketDataStorage(database.marketDataDao())
+            storage = MarketDataStorage(database.marketDataDao()),
+            candleBordersRemote = MoexCandleBordersRepository(moexIssClient)
         )
     }
 

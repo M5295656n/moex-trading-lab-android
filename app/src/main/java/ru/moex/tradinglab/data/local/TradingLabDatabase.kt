@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HistoryCoverageEntity::class,
         CatalogSyncEntity::class,
         SecuritiesListingSnapshotEntity::class,
-        SecuritiesListingEntryEntity::class
+        SecuritiesListingEntryEntity::class,
+        CandleBorderEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class TradingLabDatabase : RoomDatabase() {
@@ -157,6 +158,27 @@ abstract class TradingLabDatabase : RoomDatabase() {
                 """.trimIndent())
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_securities_listing_entries_snapshotId ON securities_listing_entries(snapshotId)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_securities_listing_entries_secId_boardId_tradeDate ON securities_listing_entries(secId, boardId, tradeDate)")
+            }
+        }
+
+        /** Stores per-instrument, per-interval ranges advertised by MOEX ISS candleborders. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS candle_borders (
+                        instrumentId TEXT NOT NULL,
+                        interval INTEGER NOT NULL,
+                        begin TEXT,
+                        end TEXT,
+                        source TEXT NOT NULL,
+                        endpoint TEXT NOT NULL,
+                        fetchedAtEpochMillis INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        skippedRows INTEGER NOT NULL,
+                        PRIMARY KEY(instrumentId, interval)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_candle_borders_instrumentId_fetchedAtEpochMillis ON candle_borders(instrumentId, fetchedAtEpochMillis)")
             }
         }
     }

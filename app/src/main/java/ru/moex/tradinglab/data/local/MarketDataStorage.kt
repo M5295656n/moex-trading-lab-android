@@ -1,5 +1,6 @@
 package ru.moex.tradinglab.data.local
 
+import ru.moex.tradinglab.data.remote.IssCandleBordersResult
 import ru.moex.tradinglab.data.remote.IssCatalogResult
 import ru.moex.tradinglab.data.remote.IssHistoryResult
 import ru.moex.tradinglab.data.remote.IssInstrument
@@ -11,6 +12,43 @@ import ru.moex.tradinglab.data.remote.IssInstrument
 class MarketDataStorage(
     private val dao: MarketDataDao
 ) {
+    suspend fun saveCandleBorders(
+        instrumentId: String,
+        result: IssCandleBordersResult
+    ) {
+        val items = result.borders.map { border ->
+            CandleBorderEntity(
+                instrumentId = instrumentId,
+                interval = border.interval,
+                begin = border.begin,
+                end = border.end,
+                source = result.source,
+                endpoint = result.endpoint,
+                fetchedAtEpochMillis = result.fetchedAtEpochMillis,
+                status = result.status.name,
+                skippedRows = result.skippedRows
+            )
+        }
+        // Keep the successful source status even when it reports no ranges.
+        // Empty/invalid responses are represented by a sentinel interval 0 row.
+        val persisted = if (items.isEmpty()) {
+            listOf(
+                CandleBorderEntity(
+                    instrumentId = instrumentId,
+                    interval = 0,
+                    begin = null,
+                    end = null,
+                    source = result.source,
+                    endpoint = result.endpoint,
+                    fetchedAtEpochMillis = result.fetchedAtEpochMillis,
+                    status = result.status.name,
+                    skippedRows = result.skippedRows
+                )
+            )
+        } else items
+        dao.replaceCandleBorders(instrumentId, persisted)
+    }
+
     suspend fun saveCatalog(result: IssCatalogResult) {
         val instruments = result.instruments.map {
             MarketDataEntityMapper.instrument(it, result.fetchedAtEpochMillis)
