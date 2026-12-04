@@ -141,7 +141,8 @@ class MoexMarketDataSync(
      * Refreshes an existing series from its last stored candle, inclusive.
      * Re-fetching that boundary candle lets ISS correct a still-forming candle;
      * Room's composite key replaces it without duplicating history. For an empty
-     * local series, initialFrom is used (null means ISS default history range).
+     * local series, the explicit initialFrom is honored; otherwise a fresh
+     * candleborders begin is used when available, falling back to ISS defaults.
      */
     suspend fun syncInstrumentHistoryIncrementally(
         instrument: IssInstrument,
@@ -158,9 +159,13 @@ class MoexMarketDataSync(
         val lastStoredBegin = storage.latestCandleBegin(instrumentId, intervalMinutes)
         val now = System.currentTimeMillis()
         var border = storage.candleBorder(instrumentId, intervalMinutes)
-        if (border == null || now - border.fetchedAtEpochMillis !in 0..CandleHistoryRangePlanner.MAX_BORDER_AGE_MILLIS) {
-            // candleborders is advisory metadata. Refresh it periodically, but never
-            // make candle loading depend on this optional endpoint being available.
+        val bordersFetchedAt = storage.latestCandleBordersFetchedAt(instrumentId)
+        if (bordersFetchedAt == null ||
+            now - bordersFetchedAt !in 0..CandleHistoryRangePlanner.MAX_BORDER_AGE_MILLIS
+        ) {
+            // Refresh the instrument-level snapshot, including EMPTY/INVALID_RESPONSE
+            // sentinels, at most once per 24 hours. Never make candle loading depend
+            // on this optional endpoint being available.
             border = runCatching {
                 syncInstrumentCandleBorders(instrument)
                 storage.candleBorder(instrumentId, intervalMinutes)
