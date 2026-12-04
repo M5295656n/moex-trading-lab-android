@@ -83,6 +83,9 @@ class MarketDataStorage(
     suspend fun candleBorder(instrumentId: String, interval: Int): CandleBorderEntity? =
         dao.getCandleBorder(instrumentId, interval)
 
+    suspend fun latestCandleBordersFetchedAt(instrumentId: String): Long? =
+        dao.getLatestCandleBordersFetchedAt(instrumentId)
+
     suspend fun storedCandles(instrumentId: String, intervalMinutes: Int) =
         dao.getAllCandles(instrumentId, intervalMinutes).map {
             ru.moex.tradinglab.data.remote.IssCandle(
