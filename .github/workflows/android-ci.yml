@@ -40,6 +40,25 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest
 
+      - name: Install pinned Russian NCA root CA for MOEX ISS
+        run: |
+          set -euo pipefail
+          CERT_DIR="$RUNNER_TEMP/moex-nca"
+          mkdir -p "$CERT_DIR"
+          curl --fail --location --silent --show-error --insecure \
+            https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer \
+            --output "$CERT_DIR/russian_trusted_root_ca.cer"
+          openssl x509 -inform DER -in "$CERT_DIR/russian_trusted_root_ca.cer" \
+            -out "$CERT_DIR/russian_trusted_root_ca.crt" 2>/dev/null || \
+            openssl x509 -in "$CERT_DIR/russian_trusted_root_ca.cer" \
+            -out "$CERT_DIR/russian_trusted_root_ca.crt"
+          ACTUAL_SHA256="$(openssl x509 -in "$CERT_DIR/russian_trusted_root_ca.crt" -outform DER | sha256sum | awk '{print toupper($1)}')"
+          EXPECTED_SHA256="D26D2D0231B7C39F92CC738512BA54103519E4405D68B5BD703E9788CA8ECF31"
+          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
+          openssl x509 -in "$CERT_DIR/russian_trusted_root_ca.crt" -noout -subject -issuer -dates
+          sudo install -m 0644 "$CERT_DIR/russian_trusted_root_ca.crt" /usr/local/share/ca-certificates/russian_trusted_root_ca.crt
+          sudo update-ca-certificates
+
       - name: Probe public MOEX ISS endpoints (informational)
         continue-on-error: true
         run: python3 scripts/moex_iss_live_smoke.py
