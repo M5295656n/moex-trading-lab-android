@@ -40,6 +40,12 @@ class BacktestHistoryRepository(
 
         val instrument = dao.getInstrument(instrumentId)
             ?: return BacktestHistoryResult.Rejected("Инструмент отсутствует в локальном каталоге MOEX")
+        if (instrument.market != "SHARES") {
+            return BacktestHistoryResult.Rejected("Бэктестинг пока поддерживает только акции рынка SHARES")
+        }
+        if (intervalMinutes != BacktestHistoryGate.SUPPORTED_INTERVAL_MINUTES) {
+            return BacktestHistoryResult.Rejected("Бэктестинг пока поддерживает только дневные свечи")
+        }
         val coverage = dao.getCoverageForRange(instrumentId, intervalMinutes, from, till)
         val stored = dao.getCandles(instrumentId, intervalMinutes, from, till)
 
