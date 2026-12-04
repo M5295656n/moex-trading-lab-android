@@ -192,9 +192,9 @@ fun BacktestScreen(
                         if (instrument.market != "SHARES") {
                             inputError = "Этот тест пока поддерживает только акции."
                         } else if (startDate == null || endDate == null || endDate.isBefore(startDate) ||
-                            endDate.isAfter(MoexMarketClock.today())
+                            !endDate.isBefore(MoexMarketClock.today())
                         ) {
-                            inputError = "Укажите корректный диапазон дат: конец не раньше начала и не позже сегодняшнего дня."
+                            inputError = "Укажите корректный диапазон: дата окончания должна быть раньше сегодняшней даты по Москве, так как текущая дневная свеча ещё может формироваться."
                         } else {
                             inputError = null
                             result = null
