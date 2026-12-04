@@ -105,6 +105,13 @@ interface MarketDataDao {
     """)
     fun observeCandleBorders(instrumentId: String): Flow<List<CandleBorderEntity>>
 
+    @Query("""
+        SELECT * FROM candle_borders
+        WHERE instrumentId = :instrumentId AND interval = :interval
+        LIMIT 1
+    """)
+    suspend fun getCandleBorder(instrumentId: String, interval: Int): CandleBorderEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCandles(items: List<CandleEntity>)
 
