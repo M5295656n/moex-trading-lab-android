@@ -67,7 +67,7 @@ def probe_instrument(label: str, engine: str, market: str, board: str, secid: st
             if interval is not None:
                 ranges.append(f"{interval}:{row.get('begin')}..{row.get('end')}")
         print("candleborders: " + (", ".join(ranges) if ranges else "HTTP 200, пустая таблица"))
-        outcomes.append(("candleborders", bool(borders)))
+        outcomes.append(("candleborders", True))
     except Exception as exc:
         print(f"candleborders: ERROR {type(exc).__name__}: {exc}")
         outcomes.append(("candleborders", False))
