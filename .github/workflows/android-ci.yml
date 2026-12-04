@@ -40,6 +40,10 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest
 
+      - name: Probe public MOEX ISS endpoints (informational)
+        continue-on-error: true
+        run: python3 scripts/moex_iss_live_smoke.py
+
       - name: Compile Android instrumentation tests
         run: gradle compileDebugAndroidTestKotlin
 
