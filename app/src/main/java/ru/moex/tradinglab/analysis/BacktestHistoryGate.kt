@@ -2,6 +2,8 @@ package ru.moex.tradinglab.analysis
 
 import ru.moex.tradinglab.data.local.CandleEntity
 import ru.moex.tradinglab.data.local.HistoryCoverageEntity
+import ru.moex.tradinglab.util.MoexMarketClock
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -18,7 +20,8 @@ object BacktestHistoryGate {
         instrumentId: String,
         intervalMinutes: Int,
         from: String,
-        till: String
+        till: String,
+        today: LocalDate = MoexMarketClock.today()
     ): String? {
         if (coverage == null) return "Нет записи покрытия истории для выбранного диапазона"
         if (coverage.instrumentId != instrumentId || coverage.intervalMinutes != intervalMinutes) {
@@ -52,6 +55,9 @@ object BacktestHistoryGate {
             val timestamp = runCatching {
                 LocalDateTime.parse(candle.begin, timestampFormatter)
             }.getOrNull() ?: return "Некорректное время свечи №${index + 1}"
+            if (intervalMinutes == 24 && !timestamp.toLocalDate().isBefore(today)) {
+                return "История содержит незакрытую дневную свечу за текущую или будущую дату"
+            }
             if (previous != null && !timestamp.isAfter(previous)) {
                 return "Свечи не расположены в строгом хронологическом порядке"
             }

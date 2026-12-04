@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import ru.moex.tradinglab.data.local.CandleEntity
 import ru.moex.tradinglab.data.local.HistoryCoverageEntity
+import java.time.LocalDate
 
 class BacktestHistoryGateTest {
     private val instrumentId = "SHARES:TQBR:SBER"
@@ -47,6 +48,17 @@ class BacktestHistoryGateTest {
     ) = BacktestHistoryGate.rejectionReason(
         coverage, candles, instrumentId, 24, from, till
     )
+
+    @Test fun rejectsCurrentOrFutureDailyCandle() {
+        val reason = BacktestHistoryGate.rejectionReason(
+            coverage(), candles(), instrumentId, 24, from, till,
+            today = LocalDate.parse("2026-01-02")
+        )
+        assertEquals(
+            "История содержит незакрытую дневную свечу за текущую или будущую дату",
+            reason
+        )
+    }
 
     @Test fun acceptsCompleteGapFreeMoexHistory() {
         assertNull(reason())
