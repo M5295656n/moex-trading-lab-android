@@ -2,6 +2,7 @@ package ru.moex.tradinglab.data.local
 
 import ru.moex.tradinglab.analysis.BacktestCandle
 import ru.moex.tradinglab.analysis.BacktestHistoryGate
+import java.time.LocalDate
 
 sealed interface BacktestHistoryResult {
     data class Ready(
@@ -47,7 +48,10 @@ class BacktestHistoryRepository(
             return BacktestHistoryResult.Rejected("Бэктестинг пока поддерживает только дневные свечи")
         }
         val coverage = dao.getCoverageForRange(instrumentId, intervalMinutes, from, till)
-        val stored = dao.getCandles(instrumentId, intervalMinutes, from, till)
+        // Room stores daily candle begins as yyyy-MM-dd 00:00:00. Date-only
+        // upper bounds must include the entire final day, not stop at midnight.
+        val (candlesFrom, candlesTill) = dailyCandleQueryRange(from, till)
+        val stored = dao.getCandles(instrumentId, intervalMinutes, candlesFrom, candlesTill)
 
         val rejection = BacktestHistoryGate.rejectionReason(
             coverage = coverage,
@@ -80,5 +84,16 @@ class BacktestHistoryRepository(
             freshnessStatus = verifiedCoverage.freshnessStatus,
             coverageId = verifiedCoverage.coverageId
         )
+    }
+
+    companion object {
+        /** Date-only bounds are expanded to an inclusive full-day timestamp range. */
+        internal fun dailyCandleQueryRange(from: String, till: String): Pair<String, String> {
+            val fromDate = LocalDate.parse(from.take(10))
+            val tillDate = LocalDate.parse(till.take(10))
+            val lower = if (from.length <= 10) "$fromDate 00:00:00" else from.replace('T', ' ')
+            val upper = if (till.length <= 10) "$tillDate 23:59:59" else till.replace('T', ' ')
+            return lower to upper
+        }
     }
 }
