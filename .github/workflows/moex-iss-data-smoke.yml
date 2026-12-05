@@ -121,7 +121,7 @@ jobs:
           # Representative liquid share, active futures contract and broad index.
           # Each interval is checked independently; availability is not inferred
           # from another market or another instrument.
-          for interval in 1 10 60 24; do
+          for interval in 1 10 60 24 7 31; do
             check_candles "shares" "SBER" "$interval" "engines/stock/markets/shares/securities"
             check_candles "futures" "SiZ6" "$interval" "engines/futures/markets/forts/securities"
             check_candles "indices" "IMOEX" "$interval" "engines/stock/markets/index/securities"
