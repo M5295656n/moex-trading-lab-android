@@ -60,6 +60,16 @@ class BacktestHistoryGateTest {
         )
     }
 
+    @Test fun rejectsUnsupportedIntradayInterval() {
+        val result = BacktestHistoryGate.rejectionReason(
+            coverage(), candles(), instrumentId, 60, from, till
+        )
+        assertEquals(
+            "Бэктестинг пока поддерживает только дневные свечи (интервал MOEX 24)",
+            result
+        )
+    }
+
     @Test fun acceptsCompleteGapFreeMoexHistory() {
         assertNull(reason())
     }

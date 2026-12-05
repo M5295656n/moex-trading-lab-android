@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
  * Unknown coverage is not treated as complete and absent OHLC is never filled.
  */
 object BacktestHistoryGate {
+    const val SUPPORTED_INTERVAL_MINUTES = 24
     private val timestampFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     fun rejectionReason(
@@ -23,6 +24,9 @@ object BacktestHistoryGate {
         till: String,
         today: LocalDate = MoexMarketClock.today()
     ): String? {
+        if (intervalMinutes != SUPPORTED_INTERVAL_MINUTES) {
+            return "Бэктестинг пока поддерживает только дневные свечи (интервал MOEX 24)"
+        }
         if (coverage == null) return "Нет записи покрытия истории для выбранного диапазона"
         if (coverage.instrumentId != instrumentId || coverage.intervalMinutes != intervalMinutes) {
             return "Покрытие относится к другому инструменту или таймфрейму"
