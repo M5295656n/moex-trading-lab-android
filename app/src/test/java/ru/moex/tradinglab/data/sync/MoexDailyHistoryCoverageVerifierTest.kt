@@ -22,6 +22,16 @@ class MoexDailyHistoryCoverageVerifierTest {
         endsAt = LocalDateTime.parse("${date}T18:50:00")
     )
 
+    @Test fun dateOnlyRangeIncludesFullFinalTradingDay() {
+        assertEquals(
+            "2026-01-05 00:00:00" to "2026-01-06 23:59:59",
+            MoexDailyHistoryCoverageVerifier.dailyCandleQueryRange(
+                LocalDate.parse("2026-01-05"),
+                LocalDate.parse("2026-01-06")
+            )
+        )
+    }
+
     @Test fun buildsOneDailyCandlePerApplicableTradingDate() {
         assertEquals(
             listOf("2026-01-05 00:00:00", "2026-01-06 00:00:00"),

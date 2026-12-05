@@ -55,7 +55,11 @@ class MoexDailyHistoryCoverageVerifier(
         if (coverage.skippedRows != 0) {
             return HistoryVerificationResult.Unknown("При загрузке свечей были пропущены строки ISS")
         }
-        val candles = dao.getCandles(instrumentId, intervalMinutes, from, till)
+        // Daily ISS candle timestamps are stored as "yyyy-MM-dd 00:00:00".
+        // Expand date-only inputs to inclusive full-day bounds; otherwise the
+        // final trading date is excluded by SQLite's lexical timestamp comparison.
+        val (candlesFrom, candlesTill) = dailyCandleQueryRange(fromDate, tillDate)
+        val candles = dao.getCandles(instrumentId, intervalMinutes, candlesFrom, candlesTill)
         val sessions = runCatching {
             calendar.loadSessionPeriods(
                 market = CalendarMarket.SHARES,
@@ -121,6 +125,10 @@ class MoexDailyHistoryCoverageVerifier(
                 observedCandles = report.observedExpectedCount
             )
         }
+
+        /** Convert inclusive calendar dates to inclusive daily-candle timestamp bounds. */
+        internal fun dailyCandleQueryRange(from: LocalDate, till: LocalDate): Pair<String, String> =
+            "${from} 00:00:00" to "${till} 23:59:59"
 
         /** Daily ISS candle timestamps are normalized to midnight on the trading date. */
         internal fun expectedDailyStarts(
